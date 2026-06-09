@@ -1,0 +1,5 @@
+package tragu.tattoo.com;
+
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {}

@@ -1,0 +1,6 @@
+{
+  "name": "Agenda e Estoque de Tatuagem",
+  "description": "Aplicativo mobile offline e criptografado para agendamento de sessões, controle de prazos de desenhos, lembretes de cicatrização/cuidados e controle de materiais do estúdio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
