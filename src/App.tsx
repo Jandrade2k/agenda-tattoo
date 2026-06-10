@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 
 import { AppState, Client, Appointment, StockItem, DrawingTask } from './types';
-import { initialAppState } from './utils/dummyData';
+import { initialAppState, cleanAppState } from './utils/dummyData';
 import { encryptData } from './utils/crypto';
 
 // Subcomponents
@@ -92,6 +92,13 @@ export default function App() {
       masterPasswordRef.current = '';
       setDecryptedState(null);
       window.location.reload();
+    }
+  };
+
+  const handleCleanDatabase = async () => {
+    if (confirm('Deseja realmente limpar todos os clientes, agendamentos e desenhos para iniciar um teste do zero? (O catálogo de estoque e as configurações de kits serão mantidos com valores padrões para facilitar seus testes).')) {
+      await updateStateAndEncryptSync(cleanAppState);
+      alert('Sua base de dados foi limpa e reconfigurada para testes do zero com sucesso!');
     }
   };
 
@@ -247,6 +254,7 @@ export default function App() {
               stockItems={decryptedState.stockItems}
               currentDateStr={currentDate}
               kitSettings={decryptedState.kitSettings}
+              customKits={decryptedState.customKits}
               onUpdateAppointments={(updatedAppts) => updateStateAndEncryptSync({ ...decryptedState, appointments: updatedAppts })}
               onUpdateStock={(updatedStock) => updateStateAndEncryptSync({ ...decryptedState, stockItems: updatedStock })}
               onAddClient={(newClient) => updateStateAndEncryptSync({ ...decryptedState, clients: [...decryptedState.clients, newClient] })}
@@ -265,8 +273,10 @@ export default function App() {
             <StockManager
               stockItems={decryptedState.stockItems}
               kitSettings={decryptedState.kitSettings}
+              customKits={decryptedState.customKits}
               onUpdateStock={(updatedStock) => updateStateAndEncryptSync({ ...decryptedState, stockItems: updatedStock })}
               onUpdateKitSettings={(updatedKit) => updateStateAndEncryptSync({ ...decryptedState, kitSettings: updatedKit })}
+              onUpdateCustomKits={(updatedKits) => updateStateAndEncryptSync({ ...decryptedState, customKits: updatedKits })}
             />
           )}
 
@@ -284,6 +294,7 @@ export default function App() {
               appointments={decryptedState.appointments}
               stockItems={decryptedState.stockItems}
               kitSettings={decryptedState.kitSettings}
+              customKits={decryptedState.customKits}
             />
           )}
 
@@ -356,14 +367,22 @@ export default function App() {
               <div className="p-5 bg-red-50/50 rounded-2xl border border-red-100 shadow-xs space-y-3">
                 <h3 className="font-semibold text-red-900 text-sm">Área Crítica</h3>
                 <p className="text-xs text-red-700 leading-relaxed">
-                  Utilize estas ferramentas para limpar a criptografia local no caso de querer reiniciar o estúdio com um novo banco de dados.
+                  Utilize estas ferramentas para limpar a base de dados local no caso de querer reiniciar e testar do zero.
                 </p>
-                <button
-                  onClick={handleFactoryReset}
-                  className="py-2 px-3.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl text-xs transition-all w-fit"
-                >
-                  Limpar Todos os Dados Locais
-                </button>
+                <div className="flex flex-wrap gap-2 pt-1 text-xs">
+                  <button
+                    onClick={handleCleanDatabase}
+                    className="py-2 px-3.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl text-xs transition-all w-fit shadow-2xs"
+                  >
+                    Iniciar com Base Limpa (Somente Clientes/Agenda)
+                  </button>
+                  <button
+                    onClick={handleFactoryReset}
+                    className="py-2 px-3.5 bg-red-650 hover:bg-red-700 text-white font-bold rounded-xl text-xs transition-all w-fit"
+                  >
+                    Excluir Tudo (Reset Geral do Cofre)
+                  </button>
+                </div>
               </div>
             </div>
           )}

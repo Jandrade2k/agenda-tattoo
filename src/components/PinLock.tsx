@@ -6,7 +6,7 @@
 import React, { useState } from 'react';
 import { ShieldCheck, Lock, Unlock, Key, Fingerprint, RefreshCw, AlertCircle } from 'lucide-react';
 import { encryptData, decryptData } from '../utils/crypto';
-import { initialAppState } from '../utils/dummyData';
+import { initialAppState, cleanAppState } from '../utils/dummyData';
 
 interface PinLockProps {
   onUnlockSuccess: (decryptedState: any, verifiedPassword: string) => void;
@@ -19,6 +19,7 @@ export default function PinLock({ onUnlockSuccess }: PinLockProps) {
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [populateDemo, setPopulateDemo] = useState(false); // Disabled by default for direct testing or enabled, let's allow choice!
   const [errorMsg, setErrorMsg] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -39,8 +40,9 @@ export default function PinLock({ onUnlockSuccess }: PinLockProps) {
 
     setLoading(true);
     try {
+      const selectedState = populateDemo ? initialAppState : cleanAppState;
       // 1. Convert initial seed dummy data to JSON string
-      const plainTextState = JSON.stringify(initialAppState);
+      const plainTextState = JSON.stringify(selectedState);
 
       // 2. Encrypt with our custom high-security AES-GCM
       const encryptedState = await encryptData(plainTextState, password);
@@ -53,7 +55,7 @@ export default function PinLock({ onUnlockSuccess }: PinLockProps) {
       localStorage.setItem('tattoo_db_verification', verificationToken);
 
       // 5. Successful Unlock
-      onUnlockSuccess(initialAppState, password);
+      onUnlockSuccess(selectedState, password);
     } catch (err: any) {
       setErrorMsg(err.message || 'Falha ao gerar o volume criptografado local.');
     } finally {
@@ -201,6 +203,19 @@ export default function PinLock({ onUnlockSuccess }: PinLockProps) {
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 className="w-full px-4 py-3 bg-neutral-950/80 border border-neutral-800 rounded-2xl text-white font-semibold font-mono text-center text-sm outline-none focus:border-emerald-500/50 transition-all placeholder:text-neutral-700"
               />
+            </div>
+
+            <div className="flex items-center gap-2 py-1 text-left">
+              <input
+                type="checkbox"
+                id="populateDemo"
+                checked={populateDemo}
+                onChange={(e) => setPopulateDemo(e.target.checked)}
+                className="accent-emerald-500 rounded cursor-pointer w-4 h-4"
+              />
+              <label htmlFor="populateDemo" className="text-neutral-400 font-medium text-[11px] cursor-pointer select-none leading-snug">
+                Preencher com dados demonstrativos de testes (módulos preenchidos)
+              </label>
             </div>
 
             <button

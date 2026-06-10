@@ -149,5 +149,112 @@ export const initialAppState: AppState = {
     's2': 0.1,  // 1/10 of a package of cups
     's3': 0.05, // 1/20 of an ink tube
     's6': 2     // 2 RL Needles
-  }
+  },
+  customKits: [
+    {
+      id: 'k1',
+      name: 'Kit Essencial',
+      items: {
+        's1': 0.05, // 1/20 papel toalha
+        's2': 2,    // 2 batoques (ou 2 unidades)
+        's3': 0.05, // 1/20 tinta
+        's6': 1     // 1 agulha
+      }
+    },
+    {
+      id: 'k2',
+      name: 'Kit Realismo',
+      items: {
+        's1': 0.067, // ~1/15 papel toalha
+        's2': 5,     // 5 batoques
+        's3': 0.0625, // 1/16 tinta
+        's6': 3      // 3 agulhas
+      }
+    }
+  ]
 };
+
+export const cleanAppState: AppState = {
+  clients: [],
+  appointments: [],
+  stockItems: [
+    {
+      id: 's1',
+      name: 'Rolo de Papel Toalha',
+      currentQty: 10,
+      minThreshold: 2,
+      unit: 'rolo',
+      unitCost: 6
+    },
+    {
+      id: 's2',
+      name: 'Pacote de Batoque M',
+      currentQty: 5,
+      minThreshold: 1,
+      unit: 'pacote',
+      unitCost: 15
+    },
+    {
+      id: 's3',
+      name: 'Tubo de Tinta Preta (240ml)',
+      currentQty: 2,
+      minThreshold: 1,
+      unit: 'tubo',
+      unitCost: 120
+    },
+    {
+      id: 's4',
+      name: 'Vaselina Sólida (500g)',
+      currentQty: 5,
+      minThreshold: 2,
+      unit: 'tubo',
+      unitCost: 35
+    },
+    {
+      id: 's5',
+      name: 'Plástico Filme Protetor',
+      currentQty: 5,
+      minThreshold: 2,
+      unit: 'rolo',
+      unitCost: 18
+    },
+    {
+      id: 's6',
+      name: 'Agulhas Traço 05RL (unidades)',
+      currentQty: 50,
+      minThreshold: 10,
+      unit: 'unidade',
+      unitCost: 2.5
+    }
+  ],
+  drawingTasks: [],
+  kitSettings: {
+    's1': 0.25,
+    's2': 0.1,
+    's3': 0.05,
+    's6': 2
+  },
+  customKits: [
+    {
+      id: 'k1',
+      name: 'Kit Essencial',
+      items: {
+        's1': 0.05,
+        's2': 2,
+        's3': 0.05,
+        's6': 1
+      }
+    },
+    {
+      id: 'k2',
+      name: 'Kit Realismo',
+      items: {
+        's1': 0.067,
+        's2': 5,
+        's3': 0.0625,
+        's6': 3
+      }
+    }
+  ]
+};
+

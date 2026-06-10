@@ -4,8 +4,8 @@
  */
 
 import React, { useState } from 'react';
-import { Calendar, Clock, Plus, CheckCircle, Circle, MapPin, Notebook, User, Phone, Tag, CalendarDays, Sparkles } from 'lucide-react';
-import { Client, Appointment, AppointmentType, StockItem } from '../types';
+import { Calendar, Clock, Plus, CheckCircle, Circle, MapPin, Notebook, User, Phone, Tag, CalendarDays, Sparkles, Package } from 'lucide-react';
+import { Client, Appointment, AppointmentType, StockItem, CustomKit } from '../types';
 
 interface CalendarViewProps {
   appointments: Appointment[];
@@ -13,6 +13,7 @@ interface CalendarViewProps {
   stockItems: StockItem[];
   currentDateStr: string;
   kitSettings?: { [itemId: string]: number };
+  customKits?: CustomKit[];
   onUpdateAppointments: (updatedAppts: Appointment[]) => void;
   onUpdateStock: (updatedStock: StockItem[]) => void;
   onAddClient: (newClient: Client) => void;
@@ -24,6 +25,7 @@ export default function CalendarView({
   stockItems,
   currentDateStr,
   kitSettings,
+  customKits,
   onUpdateAppointments,
   onUpdateStock,
   onAddClient
@@ -44,42 +46,123 @@ export default function CalendarView({
   const [apptPrice, setApptPrice] = useState('300');
   const [autoDeductStock, setAutoDeductStock] = useState(true);
 
+  // Múltiplos Kits Dinâmicos
+  const kitsToUse = customKits && customKits.length > 0 ? customKits : [
+    {
+      id: 'k1',
+      name: 'Kit Essencial',
+      items: {
+        's1': 0.05, // 1/20 papel toalha
+        's2': 2,    // 2 batoques
+        's3': 0.05, // 1/20 tinta
+        's6': 1     // 1 agulha
+      }
+    },
+    {
+      id: 'k2',
+      name: 'Kit Realismo',
+      items: {
+        's1': 0.067, // ~1/15 papel toalha
+        's2': 5,     // 5 batoques
+        's3': 0.0625, // 1/16 tinta
+        's6': 3      // 3 agulhas
+      }
+    }
+  ];
+
+  const [selectedFormKitId, setSelectedFormKitId] = useState<string>('k1');
+  const [formMaterialsUsed, setFormMaterialsUsed] = useState<{ [itemId: string]: number }>(() => {
+    return { ...kitsToUse[0].items };
+  });
+
   // Expanded details for editing notes matching requirement "um campo de notas para cada sessão"
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [editingNotesId, setEditingNotesId] = useState<string | null>(null);
   const [tempNotes, setTempNotes] = useState('');
 
-  // Auto-consumption logic upon completing session
+  // Auto-consumption logic upon completing/reopening session
   const handleToggleCompleted = (apptId: string) => {
     const appt = appointments.find(a => a.id === apptId);
     if (!appt) return;
 
     const nextCompletedState = !appt.isCompleted;
 
-    // Deduzir estoque automaticamente se estiver ativado e o status estiver mudando para concluído
-    if (nextCompletedState && appt.type === 'atendimento' && autoDeductStock) {
-      // Usar kitSettings personalizado ou fallback se não estiver preenchido
-      const currentKit = kitSettings || {
-        's1': 0.25, // 1/4 rolo de papel
-        's2': 0.1,  // 1/10 pct batoque
-        's3': 0.05, // 1/20 tubo de tinta
-        's6': 2     // 2 unidades de agulhas
-      };
+    // Deduzir estoque de forma inteligente se estiver ativado e o status estiver mudando para concluído
+    if (nextCompletedState && appt.type === 'atendimento' && appt.autoConsumeKit !== false) {
+      const discountMap: { [itemId: string]: number } = {};
+
+      if (appt.materialsUsed) {
+        Object.entries(appt.materialsUsed).forEach(([id, qty]) => {
+          discountMap[id] = qty;
+        });
+      } else if (appt.selectedKitId && appt.selectedKitId !== 'none') {
+        const foundKit = kitsToUse.find(k => k.id === appt.selectedKitId);
+        if (foundKit) {
+          Object.entries(foundKit.items).forEach(([id, qty]) => {
+            discountMap[id] = qty;
+          });
+        } else if (appt.selectedKitId === 'legacy' && kitSettings) {
+          Object.entries(kitSettings).forEach(([id, qty]) => {
+            discountMap[id] = qty;
+          });
+        }
+      } else {
+        const currentKit = kitSettings || {
+          's1': 0.25,
+          's2': 0.1,
+          's3': 0.05,
+          's6': 2
+        };
+        Object.entries(currentKit).forEach(([id, qty]) => {
+          discountMap[id] = qty;
+        });
+      }
 
       const updatedStock = stockItems.map((item) => {
-        let deductAmount = 0;
-        if (currentKit[item.id] !== undefined) {
-          deductAmount = currentKit[item.id];
-        } else {
-          // Fallback legacy por correspondência do nome se não estiver mapeado no cofre
-          if (item.name.toLowerCase().includes('papel') || item.id === 's1') deductAmount = 0.25;
-          if (item.name.toLowerCase().includes('batoque') || item.id === 's2') deductAmount = 0.1;
-          if (item.name.toLowerCase().includes('tinta') || item.id === 's3') deductAmount = 0.05;
-        }
-
+        const deductAmount = discountMap[item.id] ?? 0;
         if (deductAmount > 0) {
-          // Arredonda para 3 casas decimais para evitar ruído de ponto flutuante do JavaScript
           const newQty = Math.max(0, Number((item.currentQty - deductAmount).toFixed(3)));
+          return { ...item, currentQty: newQty };
+        }
+        return item;
+      });
+      onUpdateStock(updatedStock);
+    } 
+    // Devolve materiais ao estoque se reabrir a sessão concluída anteriormente
+    else if (!nextCompletedState && appt.type === 'atendimento' && appt.autoConsumeKit !== false) {
+      const returnMap: { [itemId: string]: number } = {};
+
+      if (appt.materialsUsed) {
+        Object.entries(appt.materialsUsed).forEach(([id, qty]) => {
+          returnMap[id] = qty;
+        });
+      } else if (appt.selectedKitId && appt.selectedKitId !== 'none') {
+        const foundKit = kitsToUse.find(k => k.id === appt.selectedKitId);
+        if (foundKit) {
+          Object.entries(foundKit.items).forEach(([id, qty]) => {
+            returnMap[id] = qty;
+          });
+        } else if (appt.selectedKitId === 'legacy' && kitSettings) {
+          Object.entries(kitSettings).forEach(([id, qty]) => {
+            returnMap[id] = qty;
+          });
+        }
+      } else {
+        const currentKit = kitSettings || {
+          's1': 0.25,
+          's2': 0.1,
+          's3': 0.05,
+          's6': 2
+        };
+        Object.entries(currentKit).forEach(([id, qty]) => {
+          returnMap[id] = qty;
+        });
+      }
+
+      const updatedStock = stockItems.map((item) => {
+        const returnAmount = returnMap[item.id] ?? 0;
+        if (returnAmount > 0) {
+          const newQty = Number((item.currentQty + returnAmount).toFixed(3));
           return { ...item, currentQty: newQty };
         }
         return item;
@@ -155,8 +238,10 @@ export default function CalendarView({
       time: apptTime,
       notes: apptNotes.trim(),
       isCompleted: false,
-      autoConsumeKit: autoDeductStock,
-      price: apptType === 'atendimento' ? (parseFloat(apptPrice) || 0) : 0
+      autoConsumeKit: selectedFormKitId !== 'none' ? autoDeductStock : false,
+      price: apptType === 'atendimento' ? (parseFloat(apptPrice) || 0) : 0,
+      selectedKitId: selectedFormKitId,
+      materialsUsed: selectedFormKitId !== 'none' ? formMaterialsUsed : undefined
     };
 
     onUpdateAppointments([...appointments, newAppt]);
@@ -167,6 +252,8 @@ export default function CalendarView({
     setNewClientBirthday('');
     setApptNotes('');
     setApptPrice('300');
+    setSelectedFormKitId('k1');
+    setFormMaterialsUsed({ ...kitsToUse[0].items });
     setShowAddForm(false);
   };
 
@@ -390,18 +477,106 @@ export default function CalendarView({
                   </div>
                 </div>
 
-                {/* Automation checkbox */}
-                <div className="flex items-center gap-2 pt-1">
-                  <input
-                    type="checkbox"
-                    id="auto-deduct"
-                    checked={autoDeductStock}
-                    onChange={(e) => setAutoDeductStock(e.target.checked)}
-                    className="accent-neutral-900 rounded"
-                  />
-                  <label htmlFor="auto-deduct" className="text-neutral-500 font-medium cursor-pointer">
-                    Deduzir automaticamente estoque do kit padrão ao concluir a sessão.
-                  </label>
+                {/* Consumíveis / Escolha de Kit */}
+                <div className="bg-neutral-50 p-4 rounded-xl border border-neutral-100/50 space-y-3 shadow-xs">
+                  <div className="flex items-center justify-between pb-1 border-b border-neutral-200/40">
+                    <label className="block text-neutral-600 font-bold text-[11px] uppercase tracking-wider flex items-center gap-1">
+                      <Package className="w-4 h-4 text-neutral-500" />
+                      Uso de Insumos / Materiais de Estoque
+                    </label>
+                    <span className="text-[10px] text-amber-900 bg-amber-100 px-2 py-0.5 rounded-full font-bold">
+                      Novo! Ajuste por Sessão
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <span className="block text-[11px] text-neutral-500 mb-1 font-semibold">Modelo de Kit Aplicado:</span>
+                      <select
+                        value={selectedFormKitId}
+                        onChange={(e) => {
+                          const kitId = e.target.value;
+                          setSelectedFormKitId(kitId);
+                          if (kitId === 'none') {
+                            setFormMaterialsUsed({});
+                          } else {
+                            const foundKit = kitsToUse.find(k => k.id === kitId);
+                            if (foundKit) {
+                              setFormMaterialsUsed({ ...foundKit.items });
+                            } else if (kitId === 'legacy' && kitSettings) {
+                              setFormMaterialsUsed({ ...kitSettings });
+                            } else {
+                              setFormMaterialsUsed({});
+                            }
+                          }
+                        }}
+                        className="w-full px-3 py-2 bg-white border border-neutral-200 rounded-xl text-xs font-semibold text-neutral-800 outline-none focus:ring-1 focus:ring-neutral-700"
+                      >
+                        <option value="none">Nenhum (Lançar materiais avulsos / Sem kit)</option>
+                        {kitSettings && (
+                          <option value="legacy">Kit Padrão do Estúdio</option>
+                        )}
+                        {kitsToUse.map(k => (
+                          <option key={k.id} value={k.id}>{k.name}</option>
+                        ))}
+                        <option value="custom">Personalizado (Digitar quantidades)</option>
+                      </select>
+                    </div>
+
+                    <div className="flex items-center">
+                      <div className="flex items-center gap-2 mt-2 sm:mt-4">
+                        <input
+                          type="checkbox"
+                          id="form-auto-deduct"
+                          checked={autoDeductStock}
+                          disabled={selectedFormKitId === 'none'}
+                          onChange={(e) => setAutoDeductStock(e.target.checked)}
+                          className="accent-neutral-900 rounded cursor-pointer disabled:opacity-40"
+                        />
+                        <label 
+                          htmlFor="form-auto-deduct" 
+                          className={`text-xs font-semibold cursor-pointer select-none leading-tight ${selectedFormKitId === 'none' ? 'text-neutral-300' : 'text-neutral-500'}`}
+                        >
+                          Deduzir automaticamente do estoque ao concluir.
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Se for diferente de "none", permitimos ajustar as frações específicas para essa sessão */}
+                  {selectedFormKitId !== 'none' && (
+                    <div className="space-y-2 pt-2 border-t border-neutral-200/50">
+                      <span className="block text-[10px] text-neutral-400 font-bold uppercase tracking-wider">Quantificar insumos específicos para essa tattoo (opcional):</span>
+                      
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                        {stockItems.map(item => {
+                          const qty = formMaterialsUsed[item.id] ?? 0;
+                          return (
+                            <div key={item.id} className="bg-white p-2 rounded-xl border border-neutral-100 flex items-center justify-between gap-1 shadow-2xs">
+                              <span className="text-[10px] text-neutral-600 font-semibold truncate max-w-[70px]" title={item.name}>
+                                {item.name}
+                              </span>
+                              <input
+                                type="number"
+                                step="0.001"
+                                min="0"
+                                value={qty}
+                                onChange={(e) => {
+                                  const v = parseFloat(e.target.value) || 0;
+                                  setSelectedFormKitId('custom'); // vira personalizado na hora
+                                  setFormMaterialsUsed(prev => ({
+                                    ...prev,
+                                    [item.id]: v
+                                  }));
+                                }}
+                                className="w-12 bg-neutral-50 border border-neutral-200 rounded-lg px-2 py-0.5 font-bold font-mono text-neutral-800 text-[10px] focus:ring-1 focus:ring-neutral-750 outline-none text-right"
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             ) : (
@@ -570,23 +745,200 @@ export default function CalendarView({
                         )}
 
                         {appt.type === 'atendimento' && (
-                          <div className="bg-neutral-50 p-2.5 rounded-xl border border-neutral-100/80 flex items-center justify-between gap-4">
-                            <span className="font-semibold text-neutral-700">Valor Cobrado na Sessão:</span>
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-bold text-neutral-400">R$</span>
-                              <input
-                                type="number"
-                                min="0"
-                                value={appt.price ?? 0}
-                                onChange={(e) => {
-                                  const val = parseFloat(e.target.value) || 0;
-                                  const updated = appointments.map(a => a.id === appt.id ? { ...a, price: val } : a);
-                                  onUpdateAppointments(updated);
-                                }}
-                                className="px-2.5 py-1 text-xs border border-neutral-200 bg-white font-mono font-bold text-neutral-800 rounded-lg focus:ring-1 focus:ring-neutral-750 outline-none w-24 shadow-xs"
-                              />
+                          <>
+                            <div className="bg-neutral-50 p-2.5 rounded-xl border border-neutral-100/80 flex items-center justify-between gap-4">
+                              <span className="font-semibold text-neutral-700">Valor Cobrado na Sessão:</span>
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-bold text-neutral-400">R$</span>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  value={appt.price ?? 0}
+                                  onChange={(e) => {
+                                    const val = parseFloat(e.target.value) || 0;
+                                    const updated = appointments.map(a => a.id === appt.id ? { ...a, price: val } : a);
+                                    onUpdateAppointments(updated);
+                                  }}
+                                  className="px-2.5 py-1 text-xs border border-neutral-200 bg-white font-mono font-bold text-neutral-800 rounded-lg focus:ring-1 focus:ring-neutral-750 outline-none w-24 shadow-xs"
+                                />
+                              </div>
                             </div>
-                          </div>
+
+                            {/* Painel de Gestão e Customização de Materiais Utilizados */}
+                            <div className="bg-neutral-50 p-3.5 rounded-xl border border-neutral-100/80 space-y-3 text-xs">
+                              <div className="flex items-center justify-between pb-1.5 border-b border-neutral-200/40">
+                                <span className="font-bold text-neutral-800 flex items-center gap-1.5">
+                                  <Package className="w-4 h-4 text-neutral-500" />
+                                  Insumos Gasto na Sessão
+                                </span>
+                                
+                                <span className="text-[10px] bg-neutral-200/60 text-neutral-700 px-2.5 py-0.5 rounded-full font-bold uppercase tracking-wider">
+                                  {appt.selectedKitId === 'none' ? 'Sem Consumo' : 
+                                   appt.selectedKitId === 'custom' ? 'Ajustado Manualmente' :
+                                   kitsToUse.find(k => k.id === appt.selectedKitId)?.name || 'Kit Ativo'}
+                                </span>
+                              </div>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-1">
+                                <div>
+                                  <span className="block text-[10px] text-neutral-500 mb-1 font-semibold">Modelo de Kit para esta Tattoo:</span>
+                                  <select
+                                    value={appt.selectedKitId ?? 'legacy'}
+                                    onChange={(e) => {
+                                      const kitId = e.target.value;
+                                      let newMaterials: { [itemId: string]: number } = {};
+                                      if (kitId === 'none') {
+                                        newMaterials = {};
+                                      } else {
+                                        const foundKit = kitsToUse.find(k => k.id === kitId);
+                                        if (foundKit) {
+                                          newMaterials = { ...foundKit.items };
+                                        } else if (kitId === 'legacy' && kitSettings) {
+                                          newMaterials = { ...kitSettings };
+                                        }
+                                      }
+
+                                      const updated = appointments.map(a => {
+                                        if (a.id === appt.id) {
+                                          return {
+                                            ...a,
+                                            selectedKitId: kitId,
+                                            materialsUsed: kitId !== 'none' ? newMaterials : undefined,
+                                            autoConsumeKit: kitId !== 'none'
+                                          };
+                                        }
+                                        return a;
+                                      });
+                                      onUpdateAppointments(updated);
+                                    }}
+                                    className="w-full bg-white border border-neutral-250 rounded-xl p-1.5 text-xs font-semibold text-neutral-800 focus:ring-1 focus:ring-neutral-700 outline-none shadow-2xs"
+                                  >
+                                    <option value="none">Nenhum (Lançar materiais avulsos)</option>
+                                    {kitSettings && (
+                                      <option value="legacy">Kit Padrão do Estúdio</option>
+                                    )}
+                                    {kitsToUse.map(k => (
+                                      <option key={k.id} value={k.id}>{k.name}</option>
+                                    ))}
+                                    <option value="custom">Ajustado Manualmente</option>
+                                  </select>
+                                </div>
+
+                                <div className="flex items-center">
+                                  <div className="flex items-center gap-1.5 mt-2 sm:mt-5">
+                                    <input
+                                      type="checkbox"
+                                      id={`auto-consume-detail-${appt.id}`}
+                                      checked={appt.autoConsumeKit !== false}
+                                      disabled={appt.selectedKitId === 'none'}
+                                      onChange={(e) => {
+                                        const val = e.target.checked;
+                                        const updated = appointments.map(a => a.id === appt.id ? { ...a, autoConsumeKit: val } : a);
+                                        onUpdateAppointments(updated);
+                                      }}
+                                      className="accent-neutral-900 rounded cursor-pointer disabled:opacity-40 font-semibold"
+                                    />
+                                    <label 
+                                      htmlFor={`auto-consume-detail-${appt.id}`} 
+                                      className={`text-[11px] font-semibold cursor-pointer select-none ${appt.selectedKitId === 'none' ? 'text-neutral-300' : 'text-neutral-500'}`}
+                                    >
+                                      Deduzir insumos ao confirmar a sessão
+                                    </label>
+                                  </div>
+                                </div>
+                              </div>
+
+                              {appt.selectedKitId !== 'none' && (
+                                <div className="space-y-2 pt-2 border-t border-neutral-200/50">
+                                  <div className="flex justify-between items-center">
+                                    <span className="block text-[10px] text-neutral-400 font-bold uppercase tracking-wider">Quantidades reais utilizadas de fato na pele:</span>
+                                    {(() => {
+                                      // Mostrar custo real em tempo real dessa sessão
+                                      const apptMaterials = appt.materialsUsed || {};
+                                      const totalCost = stockItems.reduce((acc, item) => {
+                                        let qty = apptMaterials[item.id];
+                                        if (qty === undefined) {
+                                          if (appt.selectedKitId === 'legacy' && kitSettings) {
+                                            qty = kitSettings[item.id] ?? 0;
+                                          } else {
+                                            const originalKit = kitsToUse.find(k => k.id === appt.selectedKitId);
+                                            qty = originalKit?.items[item.id] ?? 0;
+                                          }
+                                        }
+                                        return acc + (qty * (item.unitCost ?? 0));
+                                      }, 0);
+                                      return (
+                                        <span className="text-[10px] text-neutral-500 font-bold font-mono">
+                                          Custo Material: <span className="text-neutral-800">R$ {totalCost.toFixed(2)}</span>
+                                        </span>
+                                      );
+                                    })()}
+                                  </div>
+
+                                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                                    {stockItems.map(item => {
+                                      const apptMaterials = appt.materialsUsed ?? {};
+                                      let currentQtyInAppt = apptMaterials[item.id];
+                                      if (currentQtyInAppt === undefined) {
+                                        if (appt.selectedKitId === 'legacy' && kitSettings) {
+                                          currentQtyInAppt = kitSettings[item.id] ?? 0;
+                                        } else {
+                                          const originalKit = kitsToUse.find(k => k.id === appt.selectedKitId);
+                                          currentQtyInAppt = originalKit?.items[item.id] ?? 0;
+                                        }
+                                      }
+
+                                      return (
+                                        <div key={item.id} className="bg-white p-2 rounded-xl border border-neutral-200 flex items-center justify-between gap-1 shadow-2xs">
+                                          <span className="text-[10px] text-neutral-500 font-semibold truncate max-w-[70px]" title={item.name}>
+                                            {item.name}
+                                          </span>
+                                          <input
+                                            type="number"
+                                            step="0.001"
+                                            min="0"
+                                            value={currentQtyInAppt}
+                                            onChange={(e) => {
+                                              const v = parseFloat(e.target.value) || 0;
+                                              const originalMaterials = appt.materialsUsed ?? {};
+                                              const nextMaterialsId = 'custom';
+                                              const nextMaterials = { ...originalMaterials };
+                                              
+                                              stockItems.forEach(s => {
+                                                if (nextMaterials[s.id] === undefined) {
+                                                  if (appt.selectedKitId === 'legacy' && kitSettings) {
+                                                    nextMaterials[s.id] = kitSettings[s.id] ?? 0;
+                                                  } else {
+                                                    const originalKit = kitsToUse.find(k => k.id === appt.selectedKitId);
+                                                    nextMaterials[s.id] = originalKit?.items[s.id] ?? 0;
+                                                  }
+                                                }
+                                              });
+
+                                              nextMaterials[item.id] = v;
+
+                                              const updated = appointments.map(a => {
+                                                if (a.id === appt.id) {
+                                                  return {
+                                                    ...a,
+                                                    selectedKitId: nextMaterialsId,
+                                                    materialsUsed: nextMaterials
+                                                  };
+                                                }
+                                                return a;
+                                              });
+                                              onUpdateAppointments(updated);
+                                            }}
+                                            className="w-12 bg-neutral-50 border border-neutral-200 rounded-lg px-1.5 py-0.5 font-bold font-mono text-neutral-800 text-[10px] focus:ring-1 focus:ring-neutral-700 outline-none text-right"
+                                          />
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          </>
                         )}
 
                         <div className="space-y-1.5">

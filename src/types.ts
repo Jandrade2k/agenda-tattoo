@@ -24,6 +24,8 @@ export interface Appointment {
   drawingId?: string;
   autoConsumeKit?: boolean; // Whether default kit was consumed automatically
   price?: number; // Value of the tattoo session
+  selectedKitId?: string; // ID of the pre-defined template kit applied (e.g. 'kit-essencial', 'kit-realismo', 'custom' or 'none')
+  materialsUsed?: { [itemId: string]: number }; // Exact decimal quantities consumed specifically in this session
 }
 
 export type StockUnit = 'rolo' | 'unidade' | 'pacote' | 'tubo' | 'ml';
@@ -53,10 +55,17 @@ export interface DrawingTask {
   notes: string;
 }
 
+export interface CustomKit {
+  id: string;
+  name: string;
+  items: { [itemId: string]: number }; // itemId -> decimal quantity consumed
+}
+
 export interface AppState {
   clients: Client[];
   appointments: Appointment[];
   stockItems: StockItem[];
   drawingTasks: DrawingTask[];
   kitSettings?: { [itemId: string]: number }; // itemId to decimal amount consumed per session
+  customKits?: CustomKit[]; // List of user-created material templates
 }
