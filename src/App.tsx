@@ -38,7 +38,13 @@ export default function App() {
   const [decryptedState, setDecryptedState] = useState<AppState | null>(null);
   const masterPasswordRef = useRef<string>(''); // Kept safely in ref, never exposed or outputted
   const [activeTab, setActiveTab] = useState<'agenda' | 'notifications' | 'inventory' | 'drawings' | 'finance' | 'settings'>('agenda');
-  const [currentDate, setCurrentDate] = useState('2026-06-09'); // Preset simulated baseline matching current target
+  const [currentDate] = useState(() => {
+    const d = new Date();
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  });
   const [encryptionStatus, setEncryptionStatus] = useState<string>('Seguro & Otimizado');
   const [copiedBackup, setCopiedBackup] = useState(false);
 
@@ -202,9 +208,9 @@ export default function App() {
               <span className="text-[11px] text-emerald-400 font-bold">{encryptionStatus}</span>
             </div>
 
-            {/* Quick date simulation widget */}
+            {/* Device date widget */}
             <div className="bg-neutral-800 px-2.5 py-1 rounded-lg text-[11px] font-bold font-mono text-amber-400 border border-neutral-700/80">
-              Simulado: {currentDate.split('-').reverse().join('/')}
+              Hoje: {currentDate.split('-').reverse().join('/')}
             </div>
 
             <button
@@ -307,19 +313,16 @@ export default function App() {
                   </p>
                 </div>
 
-                {/* Date simulator adjust widget */}
-                <div className="p-4 bg-neutral-50 rounded-2xl border border-neutral-100 space-y-2">
+                {/* Horário do Dispositivo Ativo */}
+                <div className="p-4 bg-neutral-50 rounded-2xl border border-neutral-100/80 space-y-1">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-neutral-700">Simulação de Data de Trabalho:</span>
-                    <input
-                      type="date"
-                      value={currentDate}
-                      onChange={(e) => setCurrentDate(e.target.value)}
-                      className="px-2.5 py-1 bg-white border border-neutral-200.rounded-lg text-xs font-semibold text-neutral-800 outline-none rounded-md"
-                    />
+                    <span className="text-xs font-semibold text-neutral-700">Relógio do Dispositivo:</span>
+                    <span className="px-2.5 py-1 bg-amber-100 text-amber-950 font-mono text-[11px] font-black rounded-lg border border-amber-200/50 font-sans">
+                      {currentDate.split('-').reverse().join('/')}
+                    </span>
                   </div>
-                  <p className="text-[10px] text-neutral-400 leading-normal">
-                    Ajuste a data de simulação para testar as notificações de cicatrização de 5 dias ou lembretes pós-tatuagem em datas futuras.
+                  <p className="text-[10px] text-neutral-400 leading-normal font-sans">
+                    O aplicativo utiliza a data e fuso-horário locais configurados em seu smartphone ou computador para disparar alertas e programar atendimentos.
                   </p>
                 </div>
 
