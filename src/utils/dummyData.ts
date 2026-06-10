@@ -37,7 +37,8 @@ export const initialAppState: AppState = {
       notes: 'Cobertura de cicatriz (Cover-up) no braço esquerdo. Estilo Blackwork.',
       isCompleted: false,
       drawingId: 'd1',
-      autoConsumeKit: true
+      autoConsumeKit: true,
+      price: 450
     },
     {
       id: 'a2',
@@ -49,7 +50,8 @@ export const initialAppState: AppState = {
       notes: 'Tatuagem Fine-Line floral no antebraço.',
       isCompleted: true,
       drawingId: 'd2',
-      autoConsumeKit: true
+      autoConsumeKit: true,
+      price: 280
     },
     {
       id: 'a3',
@@ -59,7 +61,8 @@ export const initialAppState: AppState = {
       date: '2026-06-15',
       time: '09:00',
       notes: 'Palestra de técnicas avançadas de realismo e biossegurança.',
-      isCompleted: false
+      isCompleted: false,
+      price: 0
     }
   ],
   stockItems: [
@@ -68,42 +71,48 @@ export const initialAppState: AppState = {
       name: 'Rolo de Papel Toalha',
       currentQty: 3,
       minThreshold: 2,
-      unit: 'rolo'
+      unit: 'rolo',
+      unitCost: 6
     },
     {
       id: 's2',
       name: 'Pacote de Batoque M',
       currentQty: 1,
       minThreshold: 1,
-      unit: 'pacote'
+      unit: 'pacote',
+      unitCost: 15
     },
     {
       id: 's3',
       name: 'Tubo de Tinta Preta (240ml)',
       currentQty: 1,
       minThreshold: 1,
-      unit: 'tubo'
+      unit: 'tubo',
+      unitCost: 120
     },
     {
       id: 's4',
       name: 'Vaselina Sólida (500g)',
       currentQty: 4,
       minThreshold: 2,
-      unit: 'tubo'
+      unit: 'tubo',
+      unitCost: 35
     },
     {
       id: 's5',
       name: 'Plástico Filme Protetor',
       currentQty: 2,
       minThreshold: 3, // Already low! Will trigger alert
-      unit: 'rolo'
+      unit: 'rolo',
+      unitCost: 18
     },
     {
       id: 's6',
       name: 'Agulhas Traço 05RL (unidades)',
       currentQty: 15,
       minThreshold: 10,
-      unit: 'unidade'
+      unit: 'unidade',
+      unitCost: 2.5
     }
   ],
   drawingTasks: [
@@ -134,5 +143,11 @@ export const initialAppState: AppState = {
       status: 'not_started',
       notes: 'Buscar referências tradicionais japonesas de cores.'
     }
-  ]
+  ],
+  kitSettings: {
+    's1': 0.25, // 1/4 of a roll of paper towel
+    's2': 0.1,  // 1/10 of a package of cups
+    's3': 0.05, // 1/20 of an ink tube
+    's6': 2     // 2 RL Needles
+  }
 };

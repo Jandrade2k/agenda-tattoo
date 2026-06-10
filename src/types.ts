@@ -23,6 +23,7 @@ export interface Appointment {
   isCompleted: boolean;
   drawingId?: string;
   autoConsumeKit?: boolean; // Whether default kit was consumed automatically
+  price?: number; // Value of the tattoo session
 }
 
 export type StockUnit = 'rolo' | 'unidade' | 'pacote' | 'tubo' | 'ml';
@@ -33,6 +34,7 @@ export interface StockItem {
   currentQty: number;
   minThreshold: number;
   unit: string;
+  unitCost?: number; // Price paid for one whole unit
 }
 
 // Custom Kits that consume stock automatically
@@ -56,4 +58,5 @@ export interface AppState {
   appointments: Appointment[];
   stockItems: StockItem[];
   drawingTasks: DrawingTask[];
+  kitSettings?: { [itemId: string]: number }; // itemId to decimal amount consumed per session
 }

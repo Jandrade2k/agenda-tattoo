@@ -9,19 +9,22 @@ import { StockItem } from '../types';
 
 interface StockManagerProps {
   stockItems: StockItem[];
+  kitSettings?: { [itemId: string]: number };
   onUpdateStock: (updatedItems: StockItem[]) => void;
+  onUpdateKitSettings: (newKit: { [itemId: string]: number }) => void;
 }
 
-export default function StockManager({ stockItems, onUpdateStock }: StockManagerProps) {
+export default function StockManager({
+  stockItems,
+  kitSettings,
+  onUpdateStock,
+  onUpdateKitSettings
+}: StockManagerProps) {
   const [newItemName, setNewItemName] = useState('');
   const [newItemQty, setNewItemQty] = useState<number>(3);
   const [newItemThreshold, setNewItemThreshold] = useState<number>(2);
   const [newItemUnit, setNewItemUnit] = useState('unidade');
-
-  // Quick state kit configuration (stored in localStorage or simulated)
-  const [paperTowelQty, setPaperTowelQty] = useState(1);
-  const [batoqueQty, setBatoqueQty] = useState(1);
-  const [inkQty, setInkQty] = useState(1);
+  const [newItemUnitCost, setNewItemUnitCost] = useState<string>('6');
 
   // Manual Adjustments
   const handleModifyQty = (id: string, amount: number) => {
@@ -44,7 +47,8 @@ export default function StockManager({ stockItems, onUpdateStock }: StockManager
       name: newItemName.trim(),
       currentQty: Math.max(0, newItemQty),
       minThreshold: Math.max(1, newItemThreshold),
-      unit: newItemUnit
+      unit: newItemUnit,
+      unitCost: parseFloat(newItemUnitCost) || 0
     };
 
     onUpdateStock([...stockItems, newItem]);
@@ -52,6 +56,7 @@ export default function StockManager({ stockItems, onUpdateStock }: StockManager
     setNewItemQty(3);
     setNewItemThreshold(2);
     setNewItemUnit('unidade');
+    setNewItemUnitCost('6');
   };
 
   const handleDeleteItem = (id: string) => {
@@ -164,6 +169,35 @@ export default function StockManager({ stockItems, onUpdateStock }: StockManager
                     </div>
                   </div>
 
+                  {/* Custo Unitário e Cálculo do Valor Total Real */}
+                  <div className="bg-neutral-50 px-3 py-2 rounded-xl border border-neutral-100/80 flex items-center justify-between text-[11px] text-neutral-600">
+                    <div className="flex flex-col">
+                      <span className="text-[10px] text-neutral-400 font-medium">Custo Unitário:</span>
+                      <div className="flex items-center gap-1 mt-0.5">
+                        <span className="font-bold text-neutral-400 font-mono">R$</span>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={item.unitCost ?? 0}
+                          onChange={(e) => {
+                            const numericCost = parseFloat(e.target.value) || 0;
+                            const updated = stockItems.map(s => s.id === item.id ? { ...s, unitCost: numericCost } : s);
+                            onUpdateStock(updated);
+                          }}
+                          className="w-16 bg-white border border-neutral-200 rounded px-1.5 py-0.5 font-bold font-mono text-neutral-800 focus:ring-1 focus:ring-neutral-700 outline-none"
+                        />
+                      </div>
+                    </div>
+                    
+                    <div className="text-right">
+                      <span className="text-[10px] text-neutral-400 font-medium">Valor Total:</span>
+                      <p className="font-bold font-mono text-neutral-900 text-xs mt-0.5">
+                        R$ {((item.currentQty ?? 0) * (item.unitCost ?? 0)).toFixed(2)}
+                      </p>
+                    </div>
+                  </div>
+
                   <div className="flex justify-end pt-1">
                     <button
                       onClick={() => handleDeleteItem(item.id)}
@@ -184,56 +218,89 @@ export default function StockManager({ stockItems, onUpdateStock }: StockManager
           <div className="p-5 bg-neutral-900 text-white rounded-2xl shadow-md border border-neutral-800 space-y-4" id="auto-consumption-kit-card">
             <div className="flex items-center gap-2">
               <Package className="w-5 h-5 text-amber-400" />
-              <h3 className="text-sm font-semibold">Kit Padrão de Consumo</h3>
+              <h3 className="text-sm font-semibold">Sessão de Kit Essencial</h3>
             </div>
+            
             <p className="text-xs text-neutral-400 leading-relaxed">
-              Define a quantidade que é gasta e deduzida automaticamente de seus materiais sempre que concluir uma sessão de tatuagem na sua agenda.
+              Configure as frações ou unidades consumidas automaticamente de cada material por cada sessão de tatuagem concluída.
             </p>
 
-            <div className="space-y-3.5 pt-1 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-neutral-300">Papel Toalha:</span>
-                <div className="flex items-center gap-2">
-                  <button onClick={() => setPaperTowelQty(Math.max(0, paperTowelQty - 1))} className="p-1 bg-neutral-800 rounded">
-                    <Minus className="w-3 h-3 text-neutral-400" />
-                  </button>
-                  <span className="font-semibold text-neutral-100 font-mono w-5 text-center">{paperTowelQty} rolo</span>
-                  <button onClick={() => setPaperTowelQty(Math.max(0, paperTowelQty + 1))} className="p-1 bg-neutral-800 rounded">
-                    <Plus className="w-3 h-3 text-neutral-400" />
-                  </button>
-                </div>
-              </div>
+            {/* Current customized kit values */}
+            <div className="space-y-3 pt-1 max-h-60 overflow-y-auto pr-1 scrollbar-none" id="kit-fractions-list">
+              {stockItems.map((item) => {
+                const currentKit = kitSettings || {
+                  's1': 0.25, // 1/4 rolo de papel
+                  's2': 0.1,  // 1/10 copinho
+                  's3': 0.05, // 1/20 tubo tintas
+                  's6': 2
+                };
+                const val = currentKit[item.id] ?? 0;
 
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-neutral-300">Batoques M:</span>
-                <div className="flex items-center gap-2">
-                  <button onClick={() => setBatoqueQty(Math.max(0, batoqueQty - 1))} className="p-1 bg-neutral-800 rounded">
-                    <Minus className="w-3 h-3 text-neutral-400" />
-                  </button>
-                  <span className="font-semibold text-neutral-100 font-mono w-5 text-center">{batoqueQty} pct</span>
-                  <button onClick={() => setBatoqueQty(Math.max(0, batoqueQty + 1))} className="p-1 bg-neutral-800 rounded">
-                    <Plus className="w-3 h-3 text-neutral-400" />
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-neutral-300">Tubo de Tinta:</span>
-                <div className="flex items-center gap-2">
-                  <button onClick={() => setInkQty(Math.max(0, inkQty - 1))} className="p-1 bg-neutral-800 rounded">
-                    <Minus className="w-3 h-3 text-neutral-400" />
-                  </button>
-                  <span className="font-semibold text-neutral-100 font-mono w-5 text-center">{inkQty} tubo</span>
-                  <button onClick={() => setInkQty(Math.max(0, inkQty + 1))} className="p-1 bg-neutral-800 rounded">
-                    <Plus className="w-3 h-3 text-neutral-400" />
-                  </button>
-                </div>
-              </div>
+                return (
+                  <div key={item.id} className="flex items-center justify-between text-xs py-1.5 border-b border-neutral-800/60">
+                    <span className="text-neutral-300 font-medium truncate max-w-[130px]" title={item.name}>
+                      {item.name}:
+                    </span>
+                    <select
+                      value={val}
+                      onChange={(e) => {
+                        const nextVal = parseFloat(e.target.value);
+                        onUpdateKitSettings({
+                          ...currentKit,
+                          [item.id]: nextVal
+                        });
+                      }}
+                      className="bg-neutral-800 text-neutral-100 border border-neutral-700/80 rounded px-2 py-1 focus:ring-1 focus:ring-amber-400 outline-none font-mono text-[11px]"
+                    >
+                      <option value="0">Não consome</option>
+                      <option value="0.05">1/20 avos</option>
+                      <option value="0.1">1/10 avos</option>
+                      <option value="0.125">1/8 de un.</option>
+                      <option value="0.25">1/4 de un.</option>
+                      <option value="0.5">1/2 (Metade)</option>
+                      <option value="1">1 inteiro</option>
+                      <option value="2">2 unidades</option>
+                      <option value="3">3 unidades</option>
+                      <option value="4">4 unidades</option>
+                      <option value="5">5 unidades</option>
+                    </select>
+                  </div>
+                );
+              })}
             </div>
 
-            <div className="flex items-center gap-1.5 px-2 py-1.5 bg-neutral-800/50 rounded-lg text-[11px] text-neutral-300 border border-neutral-800/80">
+            {/* Live Financial Cost per session Calculation based on kit */}
+            {(() => {
+              const currentKit = kitSettings || {
+                's1': 0.25,
+                's2': 0.1,
+                's3': 0.05,
+                's6': 2
+              };
+              const costPerTattoo = stockItems.reduce((acc, item) => {
+                const qty = currentKit[item.id] ?? 0;
+                const cost = item.unitCost ?? 0;
+                return acc + (qty * cost);
+              }, 0);
+
+              return (
+                <div className="p-3.5 bg-neutral-800/50 rounded-xl border border-neutral-800/80 space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] uppercase text-neutral-400 font-bold tracking-wider">Custo de Material por Tattoo:</span>
+                    <span className="text-sm font-black font-mono text-amber-400">
+                      R$ {costPerTattoo.toFixed(2)}
+                    </span>
+                  </div>
+                  <p className="text-[9px] text-neutral-500 leading-normal">
+                    Calculado multiplicando as frações consumidas pelo custo unitário de cada ativo de material.
+                  </p>
+                </div>
+              );
+            })()}
+
+            <div className="flex items-center gap-1.5 px-2 py-1.5 bg-neutral-850/50 rounded-lg text-[10px] text-neutral-400 border border-neutral-800/85">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />
-              <span>Ajustes automáticos ativados conforme o consumo diário de sessões!</span>
+              <span>Deduções fracionadas ativadas por sessão concluída!</span>
             </div>
           </div>
 
@@ -255,7 +322,7 @@ export default function StockManager({ stockItems, onUpdateStock }: StockManager
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-neutral-500 font-medium mb-1">Qtd Atual</label>
+                  <label className="block text-neutral-500 font-medium mb-1">Qtd Inicial</label>
                   <input
                     type="number"
                     min="0"
@@ -278,19 +345,33 @@ export default function StockManager({ stockItems, onUpdateStock }: StockManager
                 </div>
               </div>
 
-              <div>
-                <label className="block text-neutral-500 font-medium mb-1">Unidade de Medida</label>
-                <select
-                  value={newItemUnit}
-                  onChange={(e) => setNewItemUnit(e.target.value)}
-                  className="w-full px-3 py-2 border border-neutral-200 rounded-xl focus:ring-1 focus:ring-neutral-700 outline-none text-neutral-800 font-medium"
-                >
-                  <option value="unidade">unidade(s)</option>
-                  <option value="rolo">rolo(s)</option>
-                  <option value="pacote">pacote(s)</option>
-                  <option value="tubo">tubo(s)</option>
-                  <option value="ml">ml(s)</option>
-                </select>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-neutral-500 font-medium mb-1">Unidade de Medida</label>
+                  <select
+                    value={newItemUnit}
+                    onChange={(e) => setNewItemUnit(e.target.value)}
+                    className="w-full px-3 py-2 border border-neutral-200 rounded-xl focus:ring-1 focus:ring-neutral-700 outline-none text-neutral-800 font-medium bg-white"
+                  >
+                    <option value="unidade">unidade(s)</option>
+                    <option value="rolo">rolo(s)</option>
+                    <option value="pacote">pacote(s)</option>
+                    <option value="tubo">tubo(s)</option>
+                    <option value="ml">ml(s)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-neutral-500 font-medium mb-1">Custo por Unidade (R$)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    required
+                    value={newItemUnitCost}
+                    onChange={(e) => setNewItemUnitCost(e.target.value)}
+                    className="w-full px-3 py-2 border border-neutral-200 rounded-xl focus:ring-1 focus:ring-neutral-700 outline-none text-neutral-800 font-bold font-mono"
+                  />
+                </div>
               </div>
 
               <button

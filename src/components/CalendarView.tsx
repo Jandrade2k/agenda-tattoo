@@ -12,6 +12,7 @@ interface CalendarViewProps {
   clients: Client[];
   stockItems: StockItem[];
   currentDateStr: string;
+  kitSettings?: { [itemId: string]: number };
   onUpdateAppointments: (updatedAppts: Appointment[]) => void;
   onUpdateStock: (updatedStock: StockItem[]) => void;
   onAddClient: (newClient: Client) => void;
@@ -22,6 +23,7 @@ export default function CalendarView({
   clients,
   stockItems,
   currentDateStr,
+  kitSettings,
   onUpdateAppointments,
   onUpdateStock,
   onAddClient
@@ -39,6 +41,7 @@ export default function CalendarView({
   const [apptType, setApptType] = useState<AppointmentType>('atendimento');
   const [apptTime, setApptTime] = useState('14:00');
   const [apptNotes, setApptNotes] = useState('');
+  const [apptPrice, setApptPrice] = useState('300');
   const [autoDeductStock, setAutoDeductStock] = useState(true);
 
   // Expanded details for editing notes matching requirement "um campo de notas para cada sessão"
@@ -55,15 +58,28 @@ export default function CalendarView({
 
     // Deduzir estoque automaticamente se estiver ativado e o status estiver mudando para concluído
     if (nextCompletedState && appt.type === 'atendimento' && autoDeductStock) {
-      // Deduce: 1 rolo papel toalha, 1 pct batoque M, 1 unidade de tinta preta (se existirem)
+      // Usar kitSettings personalizado ou fallback se não estiver preenchido
+      const currentKit = kitSettings || {
+        's1': 0.25, // 1/4 rolo de papel
+        's2': 0.1,  // 1/10 pct batoque
+        's3': 0.05, // 1/20 tubo de tinta
+        's6': 2     // 2 unidades de agulhas
+      };
+
       const updatedStock = stockItems.map((item) => {
         let deductAmount = 0;
-        if (item.name.toLowerCase().includes('papel') || item.id === 's1') deductAmount = 1;
-        if (item.name.toLowerCase().includes('batoque') || item.id === 's2') deductAmount = 1;
-        if (item.name.toLowerCase().includes('tinta') || item.id === 's3') deductAmount = 1;
+        if (currentKit[item.id] !== undefined) {
+          deductAmount = currentKit[item.id];
+        } else {
+          // Fallback legacy por correspondência do nome se não estiver mapeado no cofre
+          if (item.name.toLowerCase().includes('papel') || item.id === 's1') deductAmount = 0.25;
+          if (item.name.toLowerCase().includes('batoque') || item.id === 's2') deductAmount = 0.1;
+          if (item.name.toLowerCase().includes('tinta') || item.id === 's3') deductAmount = 0.05;
+        }
 
         if (deductAmount > 0) {
-          const newQty = Math.max(0, item.currentQty - deductAmount);
+          // Arredonda para 3 casas decimais para evitar ruído de ponto flutuante do JavaScript
+          const newQty = Math.max(0, Number((item.currentQty - deductAmount).toFixed(3)));
           return { ...item, currentQty: newQty };
         }
         return item;
@@ -139,7 +155,8 @@ export default function CalendarView({
       time: apptTime,
       notes: apptNotes.trim(),
       isCompleted: false,
-      autoConsumeKit: autoDeductStock
+      autoConsumeKit: autoDeductStock,
+      price: apptType === 'atendimento' ? (parseFloat(apptPrice) || 0) : 0
     };
 
     onUpdateAppointments([...appointments, newAppt]);
@@ -149,6 +166,7 @@ export default function CalendarView({
     setNewClientPhone('');
     setNewClientBirthday('');
     setApptNotes('');
+    setApptPrice('300');
     setShowAddForm(false);
   };
 
@@ -355,6 +373,23 @@ export default function CalendarView({
                   </div>
                 )}
 
+                {/* Tattoo Price Field */}
+                <div className="bg-neutral-50 p-4 rounded-xl border border-neutral-100/50 space-y-1.5" id="tattoo-price-field">
+                  <label className="block text-neutral-600 font-semibold text-[11px] uppercase tracking-wider">Valor Cobrado pela Tattoo / Sessão (R$)</label>
+                  <div className="relative">
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-bold text-neutral-400 font-mono text-xs">R$</span>
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder="Ex: 350"
+                      required
+                      value={apptPrice}
+                      onChange={(e) => setApptPrice(e.target.value)}
+                      className="w-full pl-9 pr-3 py-2 bg-white border border-neutral-200 rounded-xl focus:ring-1 focus:ring-neutral-700 outline-none text-neutral-800 font-bold font-mono text-sm shadow-xs"
+                    />
+                  </div>
+                </div>
+
                 {/* Automation checkbox */}
                 <div className="flex items-center gap-2 pt-1">
                   <input
@@ -487,6 +522,11 @@ export default function CalendarView({
                             >
                               {appt.type === 'atendimento' ? 'Tatuagem' : appt.type}
                             </span>
+                            {appt.type === 'atendimento' && (
+                              <span className="font-mono text-[10px] font-bold text-amber-950 bg-amber-100 px-1.5 py-0.5 rounded-md border border-amber-200/50">
+                                R$ {appt.price ?? 0}
+                              </span>
+                            )}
                           </div>
 
                           <h4 className={`font-semibold text-sm ${appt.isCompleted ? 'line-through text-neutral-500' : 'text-neutral-900'}`}>
@@ -525,6 +565,26 @@ export default function CalendarView({
                             <div className="flex items-center gap-1.5">
                               <Tag className="w-3.5 h-3.5 text-neutral-400" />
                               <span>Nasc: <strong className="text-neutral-700">{client.birthday}</strong></span>
+                            </div>
+                          </div>
+                        )}
+
+                        {appt.type === 'atendimento' && (
+                          <div className="bg-neutral-50 p-2.5 rounded-xl border border-neutral-100/80 flex items-center justify-between gap-4">
+                            <span className="font-semibold text-neutral-700">Valor Cobrado na Sessão:</span>
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-bold text-neutral-400">R$</span>
+                              <input
+                                type="number"
+                                min="0"
+                                value={appt.price ?? 0}
+                                onChange={(e) => {
+                                  const val = parseFloat(e.target.value) || 0;
+                                  const updated = appointments.map(a => a.id === appt.id ? { ...a, price: val } : a);
+                                  onUpdateAppointments(updated);
+                                }}
+                                className="px-2.5 py-1 text-xs border border-neutral-200 bg-white font-mono font-bold text-neutral-800 rounded-lg focus:ring-1 focus:ring-neutral-750 outline-none w-24 shadow-xs"
+                              />
                             </div>
                           </div>
                         )}

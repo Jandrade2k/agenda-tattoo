@@ -18,7 +18,8 @@ import {
   Sparkles,
   RefreshCw,
   TrendingDown,
-  Info
+  Info,
+  DollarSign
 } from 'lucide-react';
 
 import { AppState, Client, Appointment, StockItem, DrawingTask } from './types';
@@ -31,11 +32,12 @@ import CalendarView from './components/CalendarView';
 import AlertCenter from './components/AlertCenter';
 import StockManager from './components/StockManager';
 import DrawingBoard from './components/DrawingBoard';
+import FinanceDashboard from './components/FinanceDashboard';
 
 export default function App() {
   const [decryptedState, setDecryptedState] = useState<AppState | null>(null);
   const masterPasswordRef = useRef<string>(''); // Kept safely in ref, never exposed or outputted
-  const [activeTab, setActiveTab] = useState<'agenda' | 'notifications' | 'inventory' | 'drawings' | 'settings'>('agenda');
+  const [activeTab, setActiveTab] = useState<'agenda' | 'notifications' | 'inventory' | 'drawings' | 'finance' | 'settings'>('agenda');
   const [currentDate, setCurrentDate] = useState('2026-06-09'); // Preset simulated baseline matching current target
   const [encryptionStatus, setEncryptionStatus] = useState<string>('Seguro & Otimizado');
   const [copiedBackup, setCopiedBackup] = useState(false);
@@ -238,6 +240,7 @@ export default function App() {
               clients={decryptedState.clients}
               stockItems={decryptedState.stockItems}
               currentDateStr={currentDate}
+              kitSettings={decryptedState.kitSettings}
               onUpdateAppointments={(updatedAppts) => updateStateAndEncryptSync({ ...decryptedState, appointments: updatedAppts })}
               onUpdateStock={(updatedStock) => updateStateAndEncryptSync({ ...decryptedState, stockItems: updatedStock })}
               onAddClient={(newClient) => updateStateAndEncryptSync({ ...decryptedState, clients: [...decryptedState.clients, newClient] })}
@@ -255,7 +258,9 @@ export default function App() {
           {activeTab === 'inventory' && (
             <StockManager
               stockItems={decryptedState.stockItems}
+              kitSettings={decryptedState.kitSettings}
               onUpdateStock={(updatedStock) => updateStateAndEncryptSync({ ...decryptedState, stockItems: updatedStock })}
+              onUpdateKitSettings={(updatedKit) => updateStateAndEncryptSync({ ...decryptedState, kitSettings: updatedKit })}
             />
           )}
 
@@ -265,6 +270,14 @@ export default function App() {
               clients={decryptedState.clients}
               currentDateStr={currentDate}
               onUpdateDrawings={(updatedDrawings) => updateStateAndEncryptSync({ ...decryptedState, drawingTasks: updatedDrawings })}
+            />
+          )}
+
+          {activeTab === 'finance' && (
+            <FinanceDashboard
+              appointments={decryptedState.appointments}
+              stockItems={decryptedState.stockItems}
+              kitSettings={decryptedState.kitSettings}
             />
           )}
 
@@ -405,6 +418,17 @@ export default function App() {
           >
             <Palette className="w-5 h-5" />
             <span className="text-[10px] font-semibold mt-1">Desenhos</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('finance')}
+            className={`flex-1 flex flex-col items-center justify-center py-1 rounded-xl transition-all ${
+              activeTab === 'finance' ? 'text-neutral-900 scale-105' : 'text-neutral-400 hover:text-neutral-600'
+            }`}
+            id="tab-finance"
+          >
+            <DollarSign className="w-5 h-5" />
+            <span className="text-[10px] font-semibold mt-1">Finanças</span>
           </button>
 
           <button
